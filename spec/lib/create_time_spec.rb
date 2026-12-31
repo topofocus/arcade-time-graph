@@ -43,7 +43,9 @@ describe Tg::TimeGraph do
   context "populate grid" do
     before(:all) do
       endyear =  Date.today.year
-      Tg::TimeGraph.populate  endyear-3 .. endyear+2
+      # Die Zählungen unten setzen ein leeres Grid voraus. `populate` löscht nur
+      # noch auf ausdrücklichen Wunsch - delete: true gehört also hierher.
+      Tg::TimeGraph.populate  endyear-3 .. endyear+2, delete: true
     end
 
     Given( :today ){ Date.today.to_tg }

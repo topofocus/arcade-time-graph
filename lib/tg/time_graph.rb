@@ -9,7 +9,19 @@ class TimeGraph
 		# thus creating edges is providing a static :from-vertex to numerous :to-vertices
 		# the to:vertices are first created and fenced in an array. Then all edges are created at once.
 		# In Rest-Mode this is much quicker.
-    def populate years, delete: true
+    # Populliert den Tages-Grid für die übergebenen Jahre.
+    #
+    # delete: false ist der Default - `populate` löscht nichts. Ein delete: true
+    # löscht weit mehr als das Grid: »delete from tg_has« (und tg_date_of) erfasst
+    # in ArcadeDB auch die abgeleiteten Typen, also ALLE tg_has_*-Kanten. Jede
+    # Domänendaten, die an einem Tag hängt, wäre damit von ihrem Tag getrennt.
+    #
+    # Jahre, die schon im Grid liegen, werden übersprungen - ein zweiter Lauf
+    # erzeugt keine doppelten Knoten, denn tg_jahr.w/tg_monat.w/tg_tag.w sind
+    # nicht eindeutig indexiert. Die horizontale tg_grid_of-Kette entsteht nur
+    # für die Jahre, die in diesem Lauf angelegt werden.
+    #
+    def populate years, delete: false
 
       years =  2020 .. 2050 if years.blank?
       count_gridspace = -> do
@@ -57,6 +69,11 @@ class TimeGraph
       daily_threads = []
       last_year_vertex, last_month_vertex, last_day_vertex, last_hour_vertex  =  nil
       years.each do | the_year |
+        year_vertex = Tg::Jahr.at( the_year ).query.select_result.first
+        if year_vertex    # das Jahr liegt schon im Grid - kein zweiter Knoten
+          print "skip #{the_year} "
+          next
+        end
         year_vertex = Tg::Jahr.insert w: the_year
         last_year_vertex.assign via: TG::GridOf,  vertex: year_vertex  unless last_year_vertex.nil?
         last_year_vertex = year_vertex
@@ -125,7 +142,7 @@ class TimeGraph
       end
 
       if block_given?
-        q4 = Query.new from: the_q
+        q4 = Arcade::Query.new from: the_q
         yield( q4 ).execute.select_result
       elsif  execute
         the_q.execute.select_result
